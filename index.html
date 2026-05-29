@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReelHue - Professional Color Grading Service</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin-slow 3s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
+  <div id="app"></div>
+
+  <script>
+    // State management
+    const state = {
+      user: null,
+      authModal: { isOpen: false, tab: 'login' },
+      activeTab: 'home',
+      mobileMenuOpen: false,
+      subscription: { active: true, plan: 'Pro Creator', price: '$49/mo' },
+      selectedVideo: null,
+      isUploading: false,
+      uploadProgress: 0,
+      sliderPosition: 50,
+      viewingReel: null,
+      reels: [
+        {
+          id: 'reel-1',
+          title: 'Neon Streetwear Shoot.mp4',
+          status: 'Ready',
+          uploadedAt: 'May 27, 2026, 10:20 AM',
+          eta: 'Completed',
+          beforeThumb: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=300&q=80',
+          notes: 'Requested: High-contrast cyberpunk cinematic vibes.',
+          duration: '0:15',
+        },
+        {
+          id: 'reel-2',
+          title: 'Summer Travel Transition.mp4',
+          status: 'Colorizing',
+          uploadedAt: 'May 28, 2026, 04:15 PM',
+          eta: '28 Hours Remaining',
+          progressPercent: 65,
+          beforeThumb: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=300&q=80',
+          notes: 'Requested: Warm, golden-hour retro film look.',
+          duration: '0:30',
+        }
+      ]
+    };
+
+    function updateState(key, value) {
+      state[key] = value;
+      render();
+    }
+
+    function setState(updates) {
+      Object.assign(state, updates);
+      render();
+    }
+
+    function handleSliderMove(clientX, containerEl) {
+      if (!containerEl) return;
+      const rect = containerEl.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const percentage = Math.max(0, Math.min(100, (x / rect.width) * 100));
+      state.sliderPosition = percentage;
+      render();
+    }
+
+    function handleSocialLogin(provider) {
+      state.user = {
+        name: 'Alex Rivera',
+        email: `alex.rivera@${provider.toLowerCase()}.com`,
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+        provider: provider
+      };
+      state.authModal = { isOpen: false, tab: 'login' };
+      state.activeTab = 'dashboard';
+      render();
+    }
+
+    function toggleSubscription() {
+      if (state.subscription.active) {
+        state.subscription = { active: false, plan: 'Free Tier', price: '$0' };
+      } else {
+        state.subscription = { active: true, plan: 'Pro Creator', price: '$49/mo' };
+      }
+      render();
+    }
+
+    function startUpload(e) {
+      e.preventDefault();
+      if (!state.selectedVideo) return;
+
+      state.isUploading = true;
+      state.uploadProgress = 0;
+      render();
+
+      const interval = setInterval(() => {
+        state.uploadProgress += 10;
+        if (state.uploadProgress >= 100) {
+          clearInterval(interval);
+          setTimeout(() => {
+            const newReel = {
+              id: `reel-${Date.now()}`,
+              title: state.selectedVideo.name,
+              status: 'In Queue',
+              uploadedAt: new Date().toLocaleString(),
+              eta: '48 Hours Remaining',
+              progressPercent: 5,
+              beforeThumb: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=300&q=80',
+              notes: document.querySelector('[name="notes"]')?.value || 'None',
+              duration: '0:15'
+            };
+            state.reels.unshift(newReel);
+            state.isUploading = false;
+            state.selectedVideo = null;
+            render();
+          }, 800);
+        }
+        render();
+      }, 200);
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      app.innerHTML = `
+        <header class="sticky top-0 z-40 backdrop-blur-md bg-slate-950/80 border-b border-slate-900">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-2 cursor-pointer" onclick="updateState('activeTab', 'home')">
+              <div class="bg-gradient-to-tr from-indigo-500 to-pink-500 p-2 rounded-xl text-white">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3"/></svg>
+              </div>
+              <span class="text-xl font-bold text-white">ReelHue</span>
+            </div>
+
+            <nav class="hidden md:flex items-center space-x-8">
+              <button onclick="updateState('activeTab', 'home')" class="text-sm font-medium text-slate-400 hover:text-white">How It Works</button>
+              <button onclick="${state.user ? "updateState('activeTab', 'dashboard')" : "setState({authModal: {isOpen: true, tab: 'login'}})"}" class="text-sm font-medium text-slate-400 hover:text-white">My Dashboard</button>
+            </nav>
+
+            <div class="hidden md:flex items-center space-x-4">
+              ${state.user ? `
+                <button onclick="updateState('activeTab', 'dashboard')" class="flex items-center space-x-2 bg-slate-900 px-4 py-2 rounded-xl text-slate-200 text-sm">
+                  <img src="${state.user.avatar}" alt="Avatar" class="w-6 h-6 rounded-full" />
+                  <span>${state.user.name}</span>
+                </button>
+                <button onclick="setState({user: null, activeTab: 'home'})" class="text-slate-400 hover:text-red-400">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                </button>
+              ` : `
+                <button onclick="setState({authModal: {isOpen: true, tab: 'login'}})" class="bg-indigo-600 text-white text-sm font-medium px-5 py-2.5 rounded-xl">Client Portal</button>
+              `}
+            </div>
+          </div>
+        </header>
+
+        ${state.activeTab === 'home' ? `
+          <main class="pb-24">
+            <section class="relative pt-16 pb-20 md:pt-24 md:pb-32">
+              <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+                <h1 class="text-4xl sm:text-6xl font-extrabold mb-6">Stop posting dull videos.<br/>Get Hollywood color in <span class="text-indigo-400">48 Hours</span>.</h1>
+                <p class="text-slate-400 text-lg max-w-2xl mx-auto mb-10">The ultimate monthly color grading service for professional creators.</p>
+                <button onclick="setState({authModal: {isOpen: true, tab: 'signup'}})" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-8 py-4 rounded-2xl">Start Your 3-Day Free Trial</button>
+
+                <div id="how-it-works" class="mt-16 max-w-xl mx-auto">
+                  <p class="text-xs text-indigo-400 uppercase tracking-widest font-bold mb-4">Interactive Preview</p>
+                  <div id="slider-container" class="relative aspect-[9/16] max-h-[500px] mx-auto rounded-3xl overflow-hidden border border-slate-800 bg-slate-900"
+                    onmousemove="event.buttons === 1 && handleSliderMove(event.clientX, this)"
+                    ontouchmove="handleSliderMove(event.touches[0].clientX, this)">
+                    <div class="absolute inset-0">
+                      <img src="https://images.unsplash.com/photo-1542204172-e7052809a1a7?auto=format&fit=crop&w=700&q=80" class="w-full h-full object-cover filter saturate-150 contrast-125" />
+                      <div class="absolute top-4 left-4 bg-emerald-500/90 text-white px-3 py-1 rounded-full text-xs font-bold">Graded</div>
+                    </div>
+                    <div class="absolute inset-y-0 right-0 overflow-hidden" style="left: ${state.sliderPosition}%">
+                      <img src="https://images.unsplash.com/photo-1542204172-e7052809a1a7?auto=format&fit=crop&w=700&q=80" class="absolute top-0 right-0 w-full h-full object-cover filter saturate-[0.4] contrast-75" />
+                      <div class="absolute top-4 right-4 bg-slate-800/90 text-slate-300 px-3 py-1 rounded-full text-xs font-bold">Raw</div>
+                    </div>
+                    <div class="absolute inset-y-0 w-1 bg-white" style="left: ${state.sliderPosition}%"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="bg-slate-950/50 py-20 border-t border-slate-900">
+              <div class="max-w-7xl mx-auto px-4 text-center">
+                <h2 class="text-3xl font-bold mb-16">How It Works</h2>
+                <div class="grid md:grid-cols-3 gap-8">
+                  <div class="bg-slate-900/40 border border-slate-900 p-8 rounded-2xl"><h3 class="text-xl font-semibold text-white mb-3">1. Upload</h3><p class="text-slate-400 text-sm">Upload your raw 4K footage</p></div>
+                  <div class="bg-slate-900/40 border border-slate-900 p-8 rounded-2xl"><h3 class="text-xl font-semibold text-white mb-3">2. Grade</h3><p class="text-slate-400 text-sm">Our colorists enhance your clips</p></div>
+                  <div class="bg-slate-900/40 border border-slate-900 p-8 rounded-2xl"><h3 class="text-xl font-semibold text-white mb-3">3. Download</h3><p class="text-slate-400 text-sm">Get your file in 48 hours</p></div>
+                </div>
+              </div>
+            </section>
+
+            <section id="pricing" class="py-20 max-w-4xl mx-auto px-4">
+              <h2 class="text-3xl font-bold mb-16 text-center">Pricing</h2>
+              <div class="grid md:grid-cols-2 gap-8">
+                <div class="bg-slate-900/50 border border-slate-900 rounded-3xl p-8">
+                  <div class="text-sm text-slate-300 font-bold uppercase mb-2">Starter</div>
+                  <div class="text-4xl font-bold text-white mb-4">\$29<span class="text-lg text-slate-400">/mo</span></div>
+                  <hr class="border-slate-800 my-6" />
+                  <button onclick="setState({authModal: {isOpen: true, tab: 'signup'}})" class="w-full bg-slate-800 text-white py-3 rounded-xl font-medium">Choose Plan</button>
+                </div>
+                <div class="bg-indigo-950/40 border-2 border-indigo-500 rounded-3xl p-8 relative">
+                  <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-indigo-500 text-white text-xs font-bold px-4 py-1.5 rounded-full">Popular</div>
+                  <div class="text-sm text-indigo-400 font-bold uppercase mb-2">Pro</div>
+                  <div class="text-4xl font-bold text-white mb-4">\$49<span class="text-lg text-slate-400">/mo</span></div>
+                  <hr class="border-indigo-950/60 my-6" />
+                  <button onclick="setState({authModal: {isOpen: true, tab: 'signup'}})" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-medium">Start Free Trial</button>
+                </div>
+              </div>
+            </section>
+          </main>
+        ` : state.activeTab === 'dashboard' && state.user ? `
+          <main class="max-w-7xl mx-auto px-4 py-10">
+            <h1 class="text-3xl font-bold text-white mb-8">Your Creative Desk</h1>
+
+            <div class="grid lg:grid-cols-3 gap-8">
+              <div class="lg:col-span-2 space-y-8">
+                <div class="bg-slate-900/60 border border-slate-900 rounded-3xl p-8">
+                  <h2 class="text-lg font-bold text-white mb-6">Upload Raw Reel</h2>
+                  ${!state.subscription.active ? `
+                    <div class="bg-amber-950/20 border border-amber-900/50 rounded-2xl p-6 text-center">
+                      <p class="text-sm font-bold text-slate-200 mb-4">Subscription Inactive</p>
+                      <button onclick="toggleSubscription()" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm">Activate</button>
+                    </div>
+                  ` : `
+                    <form onsubmit="startUpload(event)" class="space-y-6">
+                      <div class="border-2 border-dashed border-slate-800 rounded-2xl p-8 text-center bg-slate-950/40">
+                        <input type="file" accept="video/*" onchange="state.selectedVideo = this.files[0]; render()" class="hidden" />
+                        <p class="text-sm text-slate-300">${state.selectedVideo ? '✓ ' + state.selectedVideo.name : 'Click to upload or drag video'}</p>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-2">Grading Notes</label>
+                        <textarea name="notes" rows="3" placeholder="Describe the color grade you want..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-slate-300 focus:outline-none focus:border-indigo-500"></textarea>
+                      </div>
+                      ${state.isUploading ? `
+                        <div><div class="flex justify-between text-xs mb-2"><span>Uploading...</span><span>${state.uploadProgress}%</span></div><div class="w-full bg-slate-950 h-2 rounded-full"><div class="bg-indigo-500 h-2 rounded-full" style="width: ${state.uploadProgress}%"></div></div></div>
+                      ` : `
+                        <button type="submit" class="w-full ${state.selectedVideo ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} py-3 rounded-xl font-bold">Submit</button>
+                      `}
+                    </form>
+                  `}
+                </div>
+
+                <div>
+                  <h2 class="text-xl font-bold text-white mb-4">Your Reels</h2>
+                  <div class="grid gap-4">
+                    ${state.reels.map(reel => `
+                      <div class="bg-slate-900/40 border border-slate-900 rounded-2xl p-5 flex gap-4">
+                        <img src="${reel.beforeThumb}" alt="${reel.title}" class="w-16 h-28 object-cover rounded-lg" />
+                        <div class="flex-1">
+                          <h3 class="font-semibold text-white">${reel.title}</h3>
+                          <p class="text-xs text-slate-500">Submitted: ${reel.uploadedAt}</p>
+                          <p class="text-xs text-indigo-300 mt-2">${reel.status}</p>
+                          ${reel.status === 'Ready' ? `<button onclick="state.viewingReel = ${JSON.stringify(reel)}; render()" class="text-xs text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded mt-2">Preview</button>` : ''}
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-6">
+                <div class="bg-slate-900/60 border border-slate-900 rounded-2xl p-4">
+                  <p class="text-xs text-slate-400 font-semibold">Subscription Status</p>
+                  <p class="text-sm font-bold text-white mt-1">${state.subscription.plan}</p>
+                  <button onclick="toggleSubscription()" class="text-xs text-indigo-400 mt-3">${state.subscription.active ? 'Manage' : 'Activate'}</button>
+                </div>
+              </div>
+            </div>
+          </main>
+        ` : ''}
+
+        <footer class="bg-slate-950 border-t border-slate-900 py-12 text-slate-500 text-sm text-center">
+          <p class="font-semibold text-slate-400">ReelHue © 2026</p>
+        </footer>
+
+        ${state.viewingReel ? `
+          <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+            <div class="bg-slate-950 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl">
+              <button onclick="state.viewingReel = null; render()" class="float-right text-slate-400 text-2xl hover:text-white">&times;</button>
+              <h3 class="text-lg font-bold text-white mb-4">${state.viewingReel.title}</h3>
+              <div id="modal-slider" class="relative aspect-[9/16] max-h-[400px] mx-auto rounded-2xl overflow-hidden border border-slate-800 bg-slate-900"
+                onmousemove="event.buttons === 1 && handleSliderMove(event.clientX, this)"
+                ontouchmove="handleSliderMove(event.touches[0].clientX, this)">
+                <img src="${state.viewingReel.beforeThumb}" class="w-full h-full object-cover" />
+                <div class="absolute inset-y-0 right-0 overflow-hidden" style="left: ${state.sliderPosition}%">
+                  <img src="${state.viewingReel.beforeThumb}" class="absolute top-0 right-0 w-full h-full object-cover filter saturate-[0.3]" />
+                </div>
+                <div class="absolute inset-y-0 w-1 bg-white" style="left: ${state.sliderPosition}%"></div>
+              </div>
+              <button onclick="state.viewingReel = null; render()" class="w-full bg-slate-800 text-white py-2 rounded-xl mt-4">Close</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${state.authModal.isOpen ? `
+          <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+            <div class="bg-slate-950 border border-slate-800 rounded-3xl max-w-md w-full p-8 shadow-2xl relative">
+              <button onclick="state.authModal = {isOpen: false, tab: 'login'}; render()" class="absolute top-4 right-4 text-slate-400 text-2xl hover:text-white">&times;</button>
+              <h3 class="text-2xl font-bold text-white mb-8">Sign In</h3>
+              <div class="space-y-3">
+                <button onclick="handleSocialLogin('Google')" class="w-full bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl px-4 py-3 text-sm font-semibold text-slate-200">Continue with Google</button>
+                <button onclick="handleSocialLogin('Microsoft')" class="w-full bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl px-4 py-3 text-sm font-semibold text-slate-200">Continue with Microsoft</button>
+                <button onclick="handleSocialLogin('Apple')" class="w-full bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl px-4 py-3 text-sm font-semibold text-slate-200">Continue with Apple</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>
